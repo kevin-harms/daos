@@ -249,6 +249,9 @@ dfs_cont_create_with_label(daos_handle_t poh, const char *label, dfs_attr_t *att
 int
 dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **dfs);
 
+int
+dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **dfs, int offset);
+
 /**
  * Unmount a DAOS file system. This closes open handles to the root object and
  * commits the epoch at current timestamp. The internal dfs struct is freed, so

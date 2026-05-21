@@ -855,8 +855,20 @@ dfuse_cont_open(struct dfuse_info *dfuse_info, struct dfuse_pool *dfp, const cha
 		daos_cont_info_t        c_info = {};
 		struct dfuse_cont_core *dfcc;
 		int                     dfs_flags = O_RDWR;
+		const char *            offset_ptr;
 
 		dfc->dfs_ops = &dfuse_dfs_ops;
+
+		offset_ptr = strchr(label, ':');
+		if (offset_ptr)
+		{
+			offset = abs(atoi(offset_ptr+1));
+			*offset_ptr = 0;
+		}
+		else
+		{
+			offset = -1;
+		}
 
 		if (dfuse_info->di_read_handles) {
 			dfc->dfs_coh = dfuse_info->di_coh;
@@ -887,7 +899,7 @@ dfuse_cont_open(struct dfuse_info *dfuse_info, struct dfuse_pool *dfp, const cha
 		if (dfuse_info->di_read_handles)
 			dfc->dfs_ns = dfuse_info->di_dfs;
 		else {
-			rc = dfs_mount(dfp->dfp_poh, dfc->dfs_coh, dfs_flags, &dfc->dfs_ns);
+			rc = dfs_mount(dfp->dfp_poh, dfc->dfs_coh, dfs_flags, &dfc->dfs_ns, offset);
 			if (rc) {
 				DHS_ERROR(dfc, rc, "dfs mount() failed");
 				D_GOTO(err_close, rc);
