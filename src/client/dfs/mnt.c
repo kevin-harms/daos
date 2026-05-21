@@ -545,8 +545,15 @@ err:
 	return rc;
 }
 
+
 int
 dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
+{
+	return dfs_mount(poh, coh, flags, _dfs, -1);
+}
+
+int
+dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, int offset)
 {
 	dfs_t                     *dfs;
 	daos_prop_t               *prop;
@@ -668,6 +675,18 @@ dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
 	if (rc) {
 		D_ERROR("Failed to open root object: %d (%s)\n", rc, strerror(rc));
 		D_GOTO(err_super, rc);
+	}
+
+    if (offset >= 0) {
+		char path[sizeof(dfs->root.name)];
+		snprintf(path, sizeof(path), "/%d", offset);
+		strcpy(dfs->root.name, path);
+
+		rc = open_dir(dfs, NULL, amode, (flags | O_CREAT), &root_dir, 1, &dfs->root);
+	    if (rc) {
+			D_ERROR("Failed to open sub-root object: %d (%s)\n", rc, strerror(rc));
+			D_GOTO(err_super, rc);
+		}
 	}
 
 	dfs->root_stbuf.st_nlink        = 1;
