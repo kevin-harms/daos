@@ -835,8 +835,17 @@ open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t sup
 		}
 	}
 
+	/* Fetch the value to see if SB exists */
+        rc = daos_obj_fetch(*oh, DAOS_TX_NONE, 0, &dkey, 1, iods, sgls, NULL, NULL);
+        if (rc) {
+                D_ERROR("Failed to fetch SB info, " DF_RC "\n", DP_RC(rc));
+                D_GOTO(err, rc = daos_der2errno(rc));
+        }
+
+	exists = (iods[MAGIC_IDX].iod_size != 0);
+
 	/** create the SB and exit */
-	if (create) {
+	if (create && !exists) {
 		int    num_iods = SB_AKEYS;
 		size_t hint_len = strlen(attr->da_hints);
 

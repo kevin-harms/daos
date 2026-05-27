@@ -548,6 +548,12 @@ err:
 int
 dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
 {
+	return dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, 0);
+}
+
+int
+dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, unsigned int offset)
+{
 	dfs_t                     *dfs;
 	daos_prop_t               *prop;
 	struct daos_prop_entry    *entry;
@@ -606,12 +612,12 @@ dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
 		D_GOTO(err_dfs, rc = EIO);
 	}
 
-	dfs->super_oid       = roots->cr_oids[0];
-	dfs->root.oid        = roots->cr_oids[1];
+	dfs->super_oid       = roots->cr_oids[0] + (2*offset);
+	dfs->root.oid        = roots->cr_oids[1] + (2*offset+1);
 	dfs->root.parent_oid = dfs->super_oid;
 
 	/** Verify SB */
-	rc = open_sb(coh, false, false, omode, dfs->super_oid, &dfs->attr, &dfs->super_oh,
+	rc = open_sb(coh, (offset > 0) ? true : false, false, omode, dfs->super_oid, &dfs->attr, &dfs->super_oh,
 		     &dfs->layout_v);
 	if (rc)
 		D_GOTO(err_dfs, rc);
@@ -703,6 +709,7 @@ dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
 		dfs->oid.hi = dfs->last_hi;
 		/** Increment so that dfs->last_hi is the last value */
 		daos_obj_oid_cycle(&dfs->oid);
+		fprintf(stderr, "first oid = %lu.%lu\n", dfs->oid.lo, dfs->oid.hi);
 	}
 
 	dfs->mounted = DFS_MOUNT;
