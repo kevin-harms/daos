@@ -548,7 +548,7 @@ err:
 int
 dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs)
 {
-	return dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, 0);
+	return dfs_mount_int(poh, coh, flags, _dfs, 0);
 }
 
 int
@@ -612,8 +612,10 @@ dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, uns
 		D_GOTO(err_dfs, rc = EIO);
 	}
 
-	dfs->super_oid       = roots->cr_oids[0] + (2*offset);
-	dfs->root.oid        = roots->cr_oids[1] + (2*offset+1);
+	dfs->super_oid       = roots->cr_oids[0];
+	dfs->root.oid        = roots->cr_oids[1];
+	dfs->super_oid.hi    = dfs->super_oid.hi + (2*offset);
+	dfs->root.oid.hi     = dfs->root.oid.hi + (2*offset);
 	dfs->root.parent_oid = dfs->super_oid;
 
 	/** Verify SB */
@@ -670,7 +672,8 @@ dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, uns
 
 	/** Check if super object has the root entry */
 	strcpy(dfs->root.name, "/");
-	rc = open_dir(dfs, NULL, amode, flags, &root_dir, 1, &dfs->root);
+	if (offset > 0) amode |= O_CREAT;
+	rc = open_dir(dfs, NULL, amode, 0, &root_dir, 1, &dfs->root);
 	if (rc) {
 		D_ERROR("Failed to open root object: %d (%s)\n", rc, strerror(rc));
 		D_GOTO(err_super, rc);

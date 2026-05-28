@@ -248,6 +248,8 @@ dfs_cont_create_with_label(daos_handle_t poh, const char *label, dfs_attr_t *att
  */
 int
 dfs_mount(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **dfs);
+int
+dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **dfs, unsigned int offset);
 
 /**
  * Unmount a DAOS file system. This closes open handles to the root object and
@@ -1315,6 +1317,8 @@ dfs_readdir_with_filter(dfs_t *dfs, dfs_obj_t *obj, dfs_pipeline_t *dpipe, daos_
  */
 int
 dfs_cont_scan(daos_handle_t poh, const char *cont, uint64_t flags, const char *name);
+
+int dfs_create_nl (daos_handle_t coh, dfs_t *dfs, unsigned int offset);
 
 #if defined(__cplusplus)
 }

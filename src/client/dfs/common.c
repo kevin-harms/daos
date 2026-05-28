@@ -800,6 +800,7 @@ open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t sup
 	uint32_t         mode;
 	char             hints[DAOS_CONT_HINT_MAX_LEN];
 	int              i, rc;
+	bool             exists;
 
 	D_ASSERT(attr);
 

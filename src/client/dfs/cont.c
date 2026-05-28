@@ -1735,3 +1735,43 @@ out_cont:
 
 	return rc;
 }
+
+int dfs_create_nl (daos_handle_t coh, dfs_t *dfs, unsigned int offset)
+{
+	struct dfs_entry root_dir;
+	int rc;
+
+	dfs->super_oid.hi += (2*offset);
+        rc = open_sb(coh, true, false, DAOS_OO_RW, dfs->super_oid, &dfs->attr, &dfs->super_oh, NULL);
+	if (rc) {
+		D_ERROR("Failed to open sb object: %d (%s)\n", rc, strerror(rc));
+		D_GOTO(out, rc);
+	}
+
+	dfs->root.oid.hi += (2*offset);
+        rc = open_dir(dfs, NULL, O_RDWR|O_CREAT, 0, &root_dir, 1, &dfs->root);
+	if (rc) {
+		D_ERROR("Failed to open root object: %d (%s)\n", rc, strerror(rc));
+		D_GOTO(out, rc);
+	}
+
+        dfs->root_stbuf.st_nlink        = 1;
+        dfs->root_stbuf.st_size         = sizeof(root_dir);
+        dfs->root_stbuf.st_mode         = dfs->root.mode;
+        dfs->root_stbuf.st_uid          = root_dir.uid;
+        dfs->root_stbuf.st_gid          = root_dir.gid;
+        dfs->root_stbuf.st_mtim.tv_sec  = root_dir.mtime;
+        dfs->root_stbuf.st_mtim.tv_nsec = root_dir.mtime_nano;
+        dfs->root_stbuf.st_ctim.tv_sec  = root_dir.ctime;
+        dfs->root_stbuf.st_ctim.tv_nsec = root_dir.ctime_nano;
+        if (tspec_gt(dfs->root_stbuf.st_ctim, dfs->root_stbuf.st_mtim)) {
+        	dfs->root_stbuf.st_atim.tv_sec  = root_dir.ctime;
+		dfs->root_stbuf.st_atim.tv_nsec = root_dir.ctime_nano;
+	} else {
+		dfs->root_stbuf.st_atim.tv_sec  = root_dir.mtime;
+		dfs->root_stbuf.st_atim.tv_nsec = root_dir.mtime_nano;
+	}
+
+out:
+	return rc;
+}

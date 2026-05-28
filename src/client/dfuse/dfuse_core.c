@@ -901,7 +901,12 @@ dfuse_cont_open(struct dfuse_info *dfuse_info, struct dfuse_pool *dfp, const cha
 		}
 
 		if (dfuse_info->di_read_handles)
+		{
 			dfc->dfs_ns = dfuse_info->di_dfs;
+			if (offset > 0) {
+				dfs_create_nl(dfc->dfs_coh, dfc->dfs_ns, offset);
+			}
+		}
 		else {
 			rc = dfs_mount_int(dfp->dfp_poh, dfc->dfs_coh, dfs_flags, &dfc->dfs_ns, offset);
 			if (rc) {
