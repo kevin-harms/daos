@@ -614,15 +614,34 @@ dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, uns
 
 	dfs->super_oid       = roots->cr_oids[0];
 	dfs->root.oid        = roots->cr_oids[1];
-	dfs->super_oid.hi    = dfs->super_oid.hi + (2*offset);
-	dfs->root.oid.hi     = dfs->root.oid.hi + (2*offset);
 	dfs->root.parent_oid = dfs->super_oid;
 
 	/** Verify SB */
-	rc = open_sb(coh, (offset > 0) ? true : false, false, omode, dfs->super_oid, &dfs->attr, &dfs->super_oh,
-		     &dfs->layout_v);
+	rc = open_sb(coh, false, false, omode, dfs->super_oid, &dfs->attr, &dfs->super_oh,
+		     &dfs->layout_v, false);
 	if (rc)
 		D_GOTO(err_dfs, rc);
+
+	if (offset > 0)
+	{
+		dfs->super_oid.hi    = dfs->super_oid.hi + (2*offset);
+		dfs->root.oid.hi     = dfs->root.oid.hi + (2*offset);
+		dfs->root.parent_oid = dfs->super_oid;
+
+		daos_obj_close(dfs->super_oh, NULL);
+
+		/** Verify/Create sub SB */
+                for (int try=0; try<2; try++)
+		{
+			rc = open_sb(coh, try?true:false, false, omode, dfs->super_oid, &dfs->attr, &dfs->super_oh,
+		     		&dfs->layout_v, true);
+			if (rc == 0) {
+				break;
+			}
+		}
+		if (rc)
+			D_GOTO(err_dfs, rc);
+	}
 
 	/** set oid hints for files and dirs */
 	if (dfs->attr.da_hints[0] != 0) {
@@ -672,11 +691,34 @@ dfs_mount_int(daos_handle_t poh, daos_handle_t coh, int flags, dfs_t **_dfs, uns
 
 	/** Check if super object has the root entry */
 	strcpy(dfs->root.name, "/");
-	if (offset > 0) amode |= O_CREAT;
-	rc = open_dir(dfs, NULL, amode, 0, &root_dir, 1, &dfs->root);
-	if (rc) {
-		D_ERROR("Failed to open root object: %d (%s)\n", rc, strerror(rc));
-		D_GOTO(err_super, rc);
+	for (int try=0; try < 2; try++)
+	{
+		rc = open_dir(dfs, NULL, amode, 0, &root_dir, 1, &dfs->root);
+		if (rc) {
+			if ((rc == ENOENT) && (offset > 0) && (try == 0))
+			{
+				struct timespec now;
+
+				root_dir.oid = dfs->root.oid;
+				root_dir.mode = S_IFDIR | 0755;
+				(void) clock_gettime(CLOCK_REALTIME, &now);
+				root_dir.mtime = root_dir.ctime = now.tv_sec;
+				root_dir.mtime_nano = root_dir.ctime_nano = now.tv_nsec;
+				root_dir.uid        = geteuid();
+				root_dir.gid        = getegid();
+				rc = insert_entry(DFS_LAYOUT_VERSION, dfs->super_oh, DAOS_TX_NONE, dfs->root.name,
+						1, DAOS_COND_DKEY_INSERT, &root_dir);
+			}
+			else
+			{
+				D_ERROR("Failed to open root object: %d (%s)\n", rc, strerror(rc));
+				D_GOTO(err_super, rc);
+			}
+		}
+		else
+		{
+			break;
+		}
 	}
 
 	dfs->root_stbuf.st_nlink        = 1;

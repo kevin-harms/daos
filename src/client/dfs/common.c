@@ -784,7 +784,7 @@ set_sb_params(bool for_update, daos_iod_t *iods, daos_key_t *dkey)
 
 int
 open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t super_oid,
-	dfs_attr_t *attr, daos_handle_t *oh, dfs_layout_ver_t *ver)
+	dfs_attr_t *attr, daos_handle_t *oh, dfs_layout_ver_t *ver, bool suppress_error)
 {
 	d_sg_list_t      sgls[SB_AKEYS];
 	d_iov_t          sg_iovs[SB_AKEYS];
@@ -800,7 +800,6 @@ open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t sup
 	uint32_t         mode;
 	char             hints[DAOS_CONT_HINT_MAX_LEN];
 	int              i, rc;
-	bool             exists;
 
 	D_ASSERT(attr);
 
@@ -836,17 +835,8 @@ open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t sup
 		}
 	}
 
-	/* Fetch the value to see if SB exists */
-        rc = daos_obj_fetch(*oh, DAOS_TX_NONE, 0, &dkey, 1, iods, sgls, NULL, NULL);
-        if (rc) {
-                D_ERROR("Failed to fetch SB info, " DF_RC "\n", DP_RC(rc));
-                D_GOTO(err, rc = daos_der2errno(rc));
-        }
-
-	exists = (iods[MAGIC_IDX].iod_size != 0);
-
 	/** create the SB and exit */
-	if (create && !exists) {
+	if (create) {
 		int    num_iods = SB_AKEYS;
 		size_t hint_len = strlen(attr->da_hints);
 
@@ -896,7 +886,8 @@ open_sb(daos_handle_t coh, bool create, bool punch, int omode, daos_obj_id_t sup
 	/** check if SB info exists */
 	if (iods[MAGIC_IDX].iod_size == 0) {
 		rc = ENOENT;
-		D_ERROR("SB does not exist: %d (%s)\n", rc, strerror(rc));
+		if (!suppress_error)
+			D_ERROR("SB does not exist: %d (%s)\n", rc, strerror(rc));
 		D_GOTO(err, rc);
 	}
 
